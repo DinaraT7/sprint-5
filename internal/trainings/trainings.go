@@ -19,32 +19,42 @@ type Training struct {
 	personaldata.Personal
 }
 
-func (t *Training) Parse(datastring string) (err error) {
+func (t *Training) Parse(datastring string) error {
 	parts := strings.Split(datastring, ",")
 
 	if len(parts) != 3 {
-		return errors.New("ожидалось 3 значения: шаги, тип, длительность")
+		return errors.New("неверный формат данных о тренировке")
 	}
 
 	steps, err := strconv.Atoi(parts[0])
 	if err != nil {
-		return errors.New("некорректное количество шагов")
+		return err
 	}
+
+	if steps <= 0 {
+		return errors.New("количество шагов должно быть больше нуля")
+	}
+
+	duration, err := time.ParseDuration(parts[2])
+	if err != nil {
+		return err
+	}
+
+	if duration <= 0 {
+		return errors.New("продолжительность должна быть больше нуля")
+	}
+
 	t.Steps = steps
 	t.TrainingType = parts[1]
-	dur, err := time.ParseDuration(parts[2])
+	t.Duration = duration
 
-	if err != nil {
-		return errors.New("некорректная длительность")
-	}
-	t.Duration = dur
 	return nil
 }
 
 func (t Training) ActionInfo() (string, error) {
 
 	distance := spentenergy.Distance(t.Steps, t.Height)
-	speed := spentenergy.MeanSpeed(t.Steps, t.Height, t.Duration)
+	meanSpeed := spentenergy.MeanSpeed(t.Steps, t.Height, t.Duration)
 
 	var calories float64
 	var err error
@@ -64,15 +74,11 @@ func (t Training) ActionInfo() (string, error) {
 	}
 
 	result := fmt.Sprintf(
-		"Тип тренировки: %s\n"+
-			"Длительность: %.2f ч.\n"+
-			"Дистанция: %.2f км.\n"+
-			"Скорость: %.2f км/ч\n"+
-			"Сожгли калорий: %.2f",
+		"Тип тренировки: %s\nДлительность: %.2f ч.\nДистанция: %.2f км.\nСкорость: %.2f км/ч\nСожгли калорий: %.2f\n",
 		t.TrainingType,
 		t.Duration.Hours(),
 		distance,
-		speed,
+		meanSpeed,
 		calories,
 	)
 	return result, nil
